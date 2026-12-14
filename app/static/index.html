@@ -58,9 +58,16 @@ dialog::backdrop{background:#000a}.dh{display:flex;justify-content:space-between
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--card);border:1px solid var(--line);padding:10px 18px;border-radius:99px;z-index:50}
 @media(max-width:640px){.hero .in{flex-direction:column;align-items:flex-start}.hero .cv{width:120px}.opts{grid-template-columns:1fr}}
 </style></head><body>
-<header class="top"><a class="logo" href="#/">Scan<b>FR</b></a><div class="sp"></div><span id="tasks"></span>
+<header class="top"><a class="logo" href="#/">Scan<b>FR</b></a><div class="sp"></div><span id="tasks"></span><span id="usr"></span>
 <input id="q" type="search" placeholder="Rechercher dans ma bibliothèque…"><button class="p" id="add">+ Ajouter</button></header>
 <main id="app"></main>
+<div id="auth" style="display:none;position:fixed;inset:0;z-index:100;background:#0f1115;align-items:center;justify-content:center">
+<form id="af" style="background:var(--card);border:1px solid var(--line);border-radius:14px;padding:28px;width:min(340px,90vw);display:grid;gap:12px">
+<div class="logo" style="font-size:24px">Scan<b>FR</b></div><div id="at" style="color:var(--mut)"></div>
+<input id="an" placeholder="Nom d'utilisateur" autocomplete="username" required>
+<input id="ap" type="password" placeholder="Mot de passe (6 car. min.)" autocomplete="current-password" required>
+<div id="ae" style="color:#ff7a7a;min-height:1em"></div>
+<button class="p" id="ab"></button><a href="#" id="as" style="color:var(--mut);text-align:center"></a></form></div>
 
 <dialog id="dlg"><div class="dh"><b>Ajouter un manga</b><button class="g" onclick="dlg.close()">✕</button></div>
 <div class="db">
@@ -78,10 +85,14 @@ dialog::backdrop{background:#000a}.dh{display:flex;justify-content:space-between
 <script>
 const $=s=>document.querySelector(s),app=$('#app'),dlg=$('#dlg');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const api=(u,o)=>fetch(u,o).then(async r=>{if(!r.ok)throw new Error((await r.json().catch(()=>({}))).detail||r.statusText);return r.json()});
+const api=(u,o)=>fetch(u,o).then(async r=>{if(r.status===401&&!u.startsWith('/api/auth/')){showLogin();throw new Error('Connexion requise')}if(!r.ok)throw new Error((await r.json().catch(()=>({}))).detail||r.statusText);return r.json()});
 const post=(u,b)=>api(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
 const toast=t=>{const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.append(e);setTimeout(()=>e.remove(),2600)};
-const read=()=>JSON.parse(localStorage.getItem('read')||'{}');
+let PROG={last:null,read:{}};const read=()=>PROG.read;
+async function loadProg(){
+  if(!localStorage.getItem('prog_migrated')){
+    try{await post('/api/progress/import',{read:JSON.parse(localStorage.getItem('read')||'{}'),last:localStorage.getItem('last')});localStorage.setItem('prog_migrated','1')}catch{}}
+  try{PROG=await api('/api/progress')}catch{}}
 const STAGE={queued:'en attente',listing:'analyse',downloading:'téléchargement',queued_translation:'attente traduction',translating:'traduction',error:'erreur'};
 let LIB=[],timer;
 
@@ -89,11 +100,11 @@ let LIB=[],timer;
 addEventListener('hashchange',route);
 function route(){clearTimeout(timer);const m=location.hash.match(/^#\/s\/([\w-]+)/);m?series(m[1]):home()}
 async function home(){
-  LIB=await api('/api/library');drawHome()}
+  await loadProg();LIB=await api('/api/library');drawHome()}
 function drawHome(){
   const f=$('#q').value.toLowerCase().trim(),l=LIB.filter(s=>s.title.toLowerCase().includes(f));
   if(!LIB.length){app.innerHTML='<div class="empty"><h2>Votre bibliothèque est vide</h2><p>Cliquez sur « + Ajouter » et collez le lien d\'un manga.</p></div>';return}
-  const last=localStorage.getItem('last'),ls=last&&LIB.find(x=>x.slug===last.split('/')[0]);
+  const last=PROG.last,ls=last&&LIB.find(x=>x.slug===last.split('/')[0]);
   app.innerHTML=(ls?`<div class="sec"><h2>Continuer la lecture</h2></div><div class="grid" style="margin-bottom:30px">${card(ls,`/reader?s=${last.split('/')[0]}&c=${last.split('/')[1]}`)}</div>`:'')+
   `<div class="sec"><h2>Ma bibliothèque</h2><span style="color:var(--mut)">${l.length} manga</span></div><div class="grid">${l.map(s=>card(s,'#/s/'+s.slug)).join('')}</div>`}
 const card=(s,href)=>`<a class="poster" href="${href}">${s.cover?`<img loading="lazy" src="${esc(s.cover)}" alt="">`:`<div class="ph" style="background:${esc(s.color||'#2a3042')}33">${esc(s.title)}</div>`}
@@ -101,8 +112,8 @@ const card=(s,href)=>`<a class="poster" href="${href}">${s.cover?`<img loading="
 $('#q').oninput=()=>{if(!location.hash.startsWith('#/s/'))drawHome()};
 
 async function series(slug){
-  let d;try{d=await api('/api/series/'+slug)}catch{location.hash='#/';return}
-  CUR=d;const m=d.meta||{},rd=read()[slug]||{},ch=d.chapters,last=(localStorage.getItem('last')||'').split('/'),
+  await loadProg();let d;try{d=await api('/api/series/'+slug)}catch{location.hash='#/';return}
+  CUR=d;const m=d.meta||{},rd=read()[slug]||{},ch=d.chapters,last=(PROG.last||'').split('/'),
   next=ch.find(c=>c.downloaded&&!rd[c.dir])||ch.find(c=>c.downloaded),
   active=ch.some(c=>RUN(c.status));
   app.innerHTML=`<div class="hero"><div class="bg" style="${m.banner?`background-image:url('${esc(m.banner)}')`:`background:${esc(m.color||'#2a3042')}`}"></div>
@@ -207,5 +218,21 @@ function list(){
     $('#imp').disabled=true;$('#imp').textContent='Import…';
     const r=await post('/api/import',{url:cur.url,title:cur.title,chapters:ch,translate:$('#tr').checked,src:$('#src').value,tgt:'fr'});
     dlg.close();toast(ch.length+' chapitre(s) ajouté(s)');location.hash='#/s/'+r.slug;route()}}
-route();
+/* ---------- comptes ---------- */
+let ME=null,REG=false,SIGNUP=true;
+function showLogin(first){const a=$('#auth');a.style.display='flex';REG=!!first||REG;drawAuth()}
+function drawAuth(){$('#at').textContent=REG?'Créer un compte':'Connexion';$('#ab').textContent=REG?'Créer le compte':'Se connecter';
+  $('#ap').autocomplete=REG?'new-password':'current-password';$('#ae').textContent='';
+  $('#as').textContent=SIGNUP?(REG?'J\'ai déjà un compte':'Créer un compte'):'';$('#as').style.display=SIGNUP?'':'none'}
+$('#as').onclick=e=>{e.preventDefault();REG=!REG;drawAuth()};
+$('#af').onsubmit=async e=>{e.preventDefault();$('#ae').textContent='';
+  try{const r=await post('/api/auth/'+(REG?'register':'login'),{name:$('#an').value,password:$('#ap').value});
+    $('#ap').value='';$('#auth').style.display='none';setUser(r.user);route()}catch(x){$('#ae').textContent=x.message}};
+function setUser(u){ME=u;$('#usr').innerHTML=u?`<span style="color:var(--mut)">👤 ${esc(u.name)}</span> <button id="pw">Mot de passe</button> <button id="lo">Déconnexion</button>`:'';
+  if(u){$('#lo').onclick=async()=>{await post('/api/auth/logout',{});location.hash='#/';location.reload()};
+    $('#pw').onclick=async()=>{const o=prompt('Ancien mot de passe :');if(o===null)return;const n=prompt('Nouveau mot de passe (6 car. min.) :');if(!n)return;
+      try{await post('/api/auth/password',{old:o,new:n});toast('Mot de passe modifié')}catch(x){toast(x.message)}}}}
+async function boot(){const r=await api('/api/auth/me');SIGNUP=r.signup;
+  if(r.user){setUser(r.user);route()}else showLogin(r.users===0)}
+boot();
 </script></body></html>

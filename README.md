@@ -37,18 +37,30 @@ Tout est dans le dossier **`library/`**, créé à côté de `app/` :
 
 ```
 library/
+  scanfr.db                                    <- base SQLite : mangas, chapitres, glossaire, progression
   firefly-wedding/
-    series.json, cover.jpg, banner.jpg
-    0001/  chapter.json
+    cover.jpg, banner.jpg
+    0001/
            orig/  001.webp, 002.webp ...   <- scans d'origine, intacts
            fr/    001.png,  002.png ...    <- pages traduites
 ```
+
+## Comptes
+
+Le site demande une connexion. Le **premier compte créé** récupère la progression de lecture existante.
+Tous les comptes voient les mêmes mangas ; seule la progression (chapitres lus, « Continuer la lecture »,
+position dans le chapitre) est propre à chaque compte, et se retrouve sur tous vos appareils.
+Les mots de passe sont stockés hachés (scrypt) dans `scanfr.db`. Pour fermer les inscriptions une fois
+les comptes créés : lancer avec la variable `SCANFR_SIGNUP=0`. Après 5 mauvais essais, la connexion est bloquée 1 minute.
 
 ## Passer sur un Raspberry Pi
 
 Copiez le dossier `library/` tel quel sur le Pi (dans le dossier du projet, ou ailleurs avec
 `SCANFR_LIBRARY=/chemin/library`) : les chapitres, les traductions, les couvertures et la
-progression de lecture (liée au navigateur) sont conservés, rien n'est à re-télécharger.
+progression de lecture (stockée dans `scanfr.db`, partagée entre appareils) sont conservés, rien n'est à re-télécharger.
+Arrêtez le serveur avant de copier `library/` (la base SQLite est en mode WAL).
+Les anciennes données `series.json`/`chapter.json` sont importées automatiquement au premier lancement
+dans `scanfr.db` (les anciens fichiers sont renommés en `*.migrated`).
 Pour y accéder depuis un autre appareil du réseau : `HOST=0.0.0.0 ./start.sh`, puis `http://ip-du-pi:8000`.
 
 Conseil : sur un Pi, ne traduisez pas (EasyOCR/PyTorch est très lent) ; traduisez sur le PC puis copiez

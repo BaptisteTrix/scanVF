@@ -16,9 +16,9 @@ const q=new URLSearchParams(location.search),s=q.get('s'),c=q.get('c');let mode=
 const wides=['600px','800px','1000px','100%'];let wi=+localStorage.getItem('wi')||1;
 function draw(){const list=(mode==='fr'&&data.fr.length)?data.fr:data.orig;
   $('#tog').textContent=(mode==='fr'&&data.fr.length)?'VF (cliquer : VO)':(data.fr.length?'VO (cliquer : VF)':'VO');
-  pages.innerHTML=list.map(u=>`<img loading="lazy" src="${u}">`).join('');document.documentElement.style.setProperty('--w',wides[wi])}
+  pages.innerHTML=list.map(u=>`<img decoding="async" src="${u}">`).join('');document.documentElement.style.setProperty('--w',wides[wi])}
 const $=x=>document.querySelector(x),pages=$('#pages');
-(async()=>{data=await fetch(`/api/chapter/${s}/${c}`).then(r=>r.json());
+(async()=>{const rr=await fetch(`/api/chapter/${s}/${c}`);if(rr.status===401){location.href='/';return}data=await rr.json();
   if(!data.orig||!data.orig.length){pages.innerHTML=`<div style="text-align:center;padding:80px 16px;color:#aaa"><p>Ce chapitre n'est pas encore téléchargé.</p>
     <button id="dl">Télécharger ce chapitre</button> <a class="b" href="/#/s/${s}">Retour</a><p id="msg"></p></div>`;
     $('#dl').onclick=async()=>{const r=await fetch(`/api/chapter/${s}/${c}/resume`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
@@ -27,10 +27,19 @@ const $=x=>document.querySelector(x),pages=$('#pages');
   const ser=await fetch('/api/series/'+s).then(r=>r.json());const i=ser.chapters.findIndex(x=>x.dir===c);
   const nav=(el,x)=>x&&x.downloaded?el.href=`/reader?s=${s}&c=${x.dir}`:el.style.visibility='hidden';
   nav($('#prev'),ser.chapters[i-1]);nav($('#next'),ser.chapters[i+1]);
-  const y=+localStorage.getItem(`y:${s}/${c}`)||0;setTimeout(()=>scrollTo(0,y),400)})();
+  const pr=await fetch(`/api/progress/${s}/${c}`).then(r=>r.json()).catch(()=>({pos:0}));restore(pr.pos||0)})();
+const sendP=b=>fetch('/api/progress',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({s,c,...b}),keepalive:true}).catch(()=>{});
+const curPos=()=>{const im=[...pages.querySelectorAll('img')];let i=0;for(;i<im.length-1&&im[i+1].offsetTop<=scrollY+1;i++);
+  return im.length?i+Math.min(1,Math.max(0,(scrollY-im[i].offsetTop)/(im[i].offsetHeight||1))):0};
+async function restore(pos){if(pos<=0)return;const im=[...pages.querySelectorAll('img')],i=Math.min(Math.floor(pos),im.length-1);
+  await Promise.race([Promise.all(im.slice(0,i+1).map(e=>e.complete?0:new Promise(r=>{e.onload=e.onerror=r}))),new Promise(r=>setTimeout(r,6000))]);
+  scrollTo(0,im[i].offsetTop+(pos-i)*im[i].offsetHeight)}
 $('#tog').onclick=()=>{mode=mode==='fr'?'orig':'fr';localStorage.setItem('mode',mode);const y=scrollY/document.body.scrollHeight;draw();setTimeout(()=>scrollTo(0,y*document.body.scrollHeight),300)};
 $('#wd').onclick=()=>{wi=(wi+1)%wides.length;localStorage.setItem('wi',wi);draw()};
-localStorage.setItem('last',`${s}/${c}`);
-addEventListener('scroll',()=>{localStorage.setItem(`y:${s}/${c}`,scrollY);
-  if(scrollY+innerHeight>document.body.scrollHeight*0.92){const r=JSON.parse(localStorage.getItem('read')||'{}');(r[s]=r[s]||{})[c]=1;localStorage.setItem('read',JSON.stringify(r))}});
+sendP({});let tm=null,done=false,ready=false;
+setTimeout(()=>ready=true,1500);
+function flush(){tm=null;if(!ready||!pages.querySelector('img'))return;const b={pos:curPos()};
+  if(!done&&scrollY+innerHeight>document.body.scrollHeight*0.92){done=true;b.read=true}sendP(b)}
+addEventListener('scroll',()=>{if(!tm)tm=setTimeout(flush,1500)});
+addEventListener('pagehide',()=>{if(ready)flush()});
 </script></body></html>
