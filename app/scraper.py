@@ -118,6 +118,8 @@ def find_chapters(soup: BeautifulSoup, base: str) -> list[dict]:
     for i, c in enumerate(chapters, 1):
         c["index"] = i
         t = re.sub(r"\s*\d+\s*(second|minute|hour|day|week|month|year|seconde|minute|heure|jour|semaine|mois|an)s?\s*(ago|il y a)?.*$", "", c["title"], flags=re.I)
+        mois = r"(janv|févr|fevr|mars|avr|mai|juin|juil|août|aout|sept|oct|nov|déc|dec|jan|feb|mar|apr|may|jun|jul|aug|sep)[a-zéû]*\.?"
+        t = re.sub(r"\s+(\d{1,2}\s+" + mois + r"\s+\d{4}|" + mois + r"\s+\d{1,2},?\s+\d{4}|\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4})\s*$", "", t, flags=re.I)
         t = re.sub(r"^(first|last|latest|new)\s+chapter\s+", "", t, flags=re.I)
         c["title"] = t.strip()
         if not c["title"] or len(c["title"]) > 80:
