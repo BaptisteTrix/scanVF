@@ -648,7 +648,7 @@ _fails: dict[str, list[float]] = {}
 async def auth_mw(request: Request, call_next):
     p = request.url.path
     request.state.user = db.session_user(request.cookies.get(COOKIE))
-    public = p in ("/", "/reader", "/manifest.webmanifest", "/icon.svg") or p.startswith("/api/auth/") or p in ("/favicon.ico",)
+    public = p.startswith("/fonts/") or p in ("/", "/reader", "/manifest.webmanifest", "/icon.svg") or p.startswith("/api/auth/") or p in ("/favicon.ico",)
     if not public and not request.state.user:
         return JSONResponse({"detail": "Connexion requise"}, status_code=401)
     return await call_next(request)
@@ -769,6 +769,7 @@ class ImagesOnly(StaticFiles):
         return await super().get_response(path, scope)
 
 
+app.mount("/fonts", StaticFiles(directory=ROOT / "static" / "fonts"), name="fonts")
 app.mount("/library", ImagesOnly(directory=LIB), name="library")
 
 

@@ -2,11 +2,16 @@
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#000">
 <title>Lecteur</title>
 <style>
-body{margin:0;background:#000;color:#ddd;font:14px system-ui,sans-serif}
-#bar{flex-wrap:wrap;position:sticky;top:0;z-index:5;display:flex;gap:8px;align-items:center;justify-content:center;padding:8px;background:#111d;backdrop-filter:blur(6px)}
-#ttl{max-width:40vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}@media(max-width:640px){#wd{display:none}#bar{gap:6px;padding:6px}button,a.b{padding:8px 10px}}
-button,a.b{background:#222;color:#eee;border:1px solid #333;border-radius:6px;padding:6px 12px;cursor:pointer;text-decoration:none}
+@font-face{font-family:'Dela Gothic One';src:url(/fonts/dela.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Zen Maru Gothic';font-weight:700;src:url(/fonts/maru-700.woff2) format('woff2');font-display:swap}
+body{margin:0;background:#000;color:#ddd;font:14px 'Zen Maru Gothic',system-ui,sans-serif;font-weight:700}
+#bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px;background:#0c0a12ee;backdrop-filter:blur(8px);border-bottom:3px solid #05040a;box-shadow:0 3px 0 #ff3d5a}
+button,a.b{background:#262238;color:#f5f0e6;border:2px solid #05040a;border-radius:8px;padding:6px 12px;cursor:pointer;text-decoration:none;font:inherit;box-shadow:3px 3px 0 #05040a;transition:transform .08s,box-shadow .08s}
+button:hover,a.b:hover{background:#322c49;transform:translate(-1px,-1px)}button:active,a.b:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #05040a}
+#tog{background:#ff3d5a;color:#fff}
+#ttl{font-family:'Dela Gothic One',sans-serif;font-weight:400;max-width:40vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pages{max-width:var(--w,800px);margin:0 auto}#pages img{display:block;width:100%;height:auto}
+@media(max-width:640px){#wd{display:none}#bar{gap:6px;padding:6px}button,a.b{padding:8px 10px}}
 </style></head><body>
 <div id="bar"><a class="b" id="back" href="/">←</a><a class="b" id="prev" href="#">‹ Préc.</a><span id="ttl"></span>
 <button id="tog">VF</button><button id="wd">Largeur</button><a class="b" id="next" href="#">Suiv. ›</a></div>

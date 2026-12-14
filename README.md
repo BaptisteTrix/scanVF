@@ -106,3 +106,8 @@ traduction précise (ex. `Hotaru Wedding=Noces de Luciole`). Pour un chapitre d�
 - Sites en JavaScript : `pip install playwright && playwright install chromium`, puis cochez l'option.
 - Bibliothèque stockée dans `library/` (variable `SCANFR_LIBRARY` pour changer).
 - Usage personnel uniquement : ne republiez pas les pages téléchargées ou traduites.
+
+## Polices
+
+Les polices (Dela Gothic One, Zen Maru Gothic, Bangers — licence SIL OFL) sont incluses dans `app/static/fonts/` :
+le site reste 100 % hors-ligne.
