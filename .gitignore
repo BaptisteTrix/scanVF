@@ -1,0 +1,7 @@
+# Données locales (scans téléchargés / traduits : ne pas publier)
+library/
+.venv/
+__pycache__/
+*.pyc
+*.zip
+*.part

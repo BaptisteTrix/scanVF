@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lecteur</title>
+<style>
+body{margin:0;background:#000;color:#ddd;font:14px system-ui,sans-serif}
+#bar{position:sticky;top:0;z-index:5;display:flex;gap:8px;align-items:center;justify-content:center;padding:8px;background:#111d;backdrop-filter:blur(6px)}
+button,a.b{background:#222;color:#eee;border:1px solid #333;border-radius:6px;padding:6px 12px;cursor:pointer;text-decoration:none}
+#pages{max-width:var(--w,800px);margin:0 auto}#pages img{display:block;width:100%;height:auto}
+</style></head><body>
+<div id="bar"><a class="b" id="back" href="/">←</a><a class="b" id="prev" href="#">‹ Préc.</a><span id="ttl"></span>
+<button id="tog">VF</button><button id="wd">Largeur</button><a class="b" id="next" href="#">Suiv. ›</a></div>
+<div id="pages"></div>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{});
+const q=new URLSearchParams(location.search),s=q.get('s'),c=q.get('c');let mode=localStorage.getItem('mode')||'fr',data;
+const wides=['600px','800px','1000px','100%'];let wi=+localStorage.getItem('wi')||1;
+function draw(){const list=(mode==='fr'&&data.fr.length)?data.fr:data.orig;
+  $('#tog').textContent=(mode==='fr'&&data.fr.length)?'VF (cliquer : VO)':(data.fr.length?'VO (cliquer : VF)':'VO');
+  pages.innerHTML=list.map(u=>`<img loading="lazy" src="${u}">`).join('');document.documentElement.style.setProperty('--w',wides[wi])}
+const $=x=>document.querySelector(x),pages=$('#pages');
+(async()=>{data=await fetch(`/api/chapter/${s}/${c}`).then(r=>r.json());$('#ttl').textContent=data.title;$('#back').href='/#/s/'+s;draw();
+  const ser=await fetch('/api/series/'+s).then(r=>r.json());const i=ser.chapters.findIndex(x=>x.dir===c);
+  const nav=(el,x)=>x&&x.downloaded?el.href=`/reader?s=${s}&c=${x.dir}`:el.style.visibility='hidden';
+  nav($('#prev'),ser.chapters[i-1]);nav($('#next'),ser.chapters[i+1]);
+  const y=+localStorage.getItem(`y:${s}/${c}`)||0;setTimeout(()=>scrollTo(0,y),400)})();
+$('#tog').onclick=()=>{mode=mode==='fr'?'orig':'fr';localStorage.setItem('mode',mode);const y=scrollY/document.body.scrollHeight;draw();setTimeout(()=>scrollTo(0,y*document.body.scrollHeight),300)};
+$('#wd').onclick=()=>{wi=(wi+1)%wides.length;localStorage.setItem('wi',wi);draw()};
+localStorage.setItem('last',`${s}/${c}`);
+addEventListener('scroll',()=>{localStorage.setItem(`y:${s}/${c}`,scrollY);
+  if(scrollY+innerHeight>document.body.scrollHeight*0.92){const r=JSON.parse(localStorage.getItem('read')||'{}');(r[s]=r[s]||{})[c]=1;localStorage.setItem('read',JSON.stringify(r))}});
+</script></body></html>

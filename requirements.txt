@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+requests
+beautifulsoup4
+pillow
+numpy
+opencv-python-headless
+# Traduction hors-ligne (lourd : ~2 Go avec PyTorch). Sans eux, l'appli télécharge et fait lire en VO.
+easyocr
+argostranslate
+wordninja
+# Optionnel, pour les sites qui chargent tout en JavaScript :
+# playwright   (puis : playwright install chromium)
