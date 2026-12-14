@@ -18,7 +18,12 @@ function draw(){const list=(mode==='fr'&&data.fr.length)?data.fr:data.orig;
   $('#tog').textContent=(mode==='fr'&&data.fr.length)?'VF (cliquer : VO)':(data.fr.length?'VO (cliquer : VF)':'VO');
   pages.innerHTML=list.map(u=>`<img loading="lazy" src="${u}">`).join('');document.documentElement.style.setProperty('--w',wides[wi])}
 const $=x=>document.querySelector(x),pages=$('#pages');
-(async()=>{data=await fetch(`/api/chapter/${s}/${c}`).then(r=>r.json());$('#ttl').textContent=data.title;$('#back').href='/#/s/'+s;draw();
+(async()=>{data=await fetch(`/api/chapter/${s}/${c}`).then(r=>r.json());
+  if(!data.orig||!data.orig.length){pages.innerHTML=`<div style="text-align:center;padding:80px 16px;color:#aaa"><p>Ce chapitre n'est pas encore téléchargé.</p>
+    <button id="dl">Télécharger ce chapitre</button> <a class="b" href="/#/s/${s}">Retour</a><p id="msg"></p></div>`;
+    $('#dl').onclick=async()=>{const r=await fetch(`/api/chapter/${s}/${c}/resume`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+      $('#msg').textContent=r.ok?'Téléchargement lancé : revenez à la liste des chapitres pour suivre la progression.':'Impossible : '+((await r.json()).detail||r.status)};return}
+  $('#ttl').textContent=data.title;$('#back').href='/#/s/'+s;draw();
   const ser=await fetch('/api/series/'+s).then(r=>r.json());const i=ser.chapters.findIndex(x=>x.dir===c);
   const nav=(el,x)=>x&&x.downloaded?el.href=`/reader?s=${s}&c=${x.dir}`:el.style.visibility='hidden';
   nav($('#prev'),ser.chapters[i-1]);nav($('#next'),ser.chapters[i+1]);

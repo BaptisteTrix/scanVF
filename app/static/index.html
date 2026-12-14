@@ -69,6 +69,12 @@ dialog::backdrop{background:#000a}.dh{display:flex;justify-content:space-between
 <div><label class="c"><input type="checkbox" id="tr" checked> Traduire en français</label><label class="c"><input type="checkbox" id="js"> Site en JavaScript (Playwright)</label></div></div>
 <div id="found"></div></div></dialog>
 
+<dialog id="ldlg"><div class="dh"><b id="ltitle"></b><button class="g" onclick="ldlg.close()">✕</button></div>
+<div class="db"><label>Lien<input id="lurl" type="text" placeholder="https://…"></label>
+<div id="lorig" style="color:var(--mut);font-size:13px;word-break:break-all"></div>
+<label class="c" id="lrw"><input type="checkbox" id="lrestart"> Supprimer les pages déjà téléchargées de ce chapitre et recommencer avec ce lien</label>
+<div class="row"><button id="ltest">Tester le lien</button><button id="lreset">↩ Rétablir l'ancien lien</button><button class="p" id="lsave" style="margin-left:auto">Enregistrer</button></div>
+<div id="lmsg"></div></div></dialog>
 <script>
 const $=s=>document.querySelector(s),app=$('#app'),dlg=$('#dlg');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -96,7 +102,7 @@ $('#q').oninput=()=>{if(!location.hash.startsWith('#/s/'))drawHome()};
 
 async function series(slug){
   let d;try{d=await api('/api/series/'+slug)}catch{location.hash='#/';return}
-  const m=d.meta||{},rd=read()[slug]||{},ch=d.chapters,last=(localStorage.getItem('last')||'').split('/'),
+  CUR=d;const m=d.meta||{},rd=read()[slug]||{},ch=d.chapters,last=(localStorage.getItem('last')||'').split('/'),
   next=ch.find(c=>c.downloaded&&!rd[c.dir])||ch.find(c=>c.downloaded),
   active=ch.some(c=>RUN(c.status));
   app.innerHTML=`<div class="hero"><div class="bg" style="${m.banner?`background-image:url('${esc(m.banner)}')`:`background:${esc(m.color||'#2a3042')}`}"></div>
@@ -106,9 +112,9 @@ async function series(slug){
   <div>${(m.genres||[]).map(g=>`<span class="chip">${esc(g)}</span> `).join('')}</div>
   ${m.description?`<div class="desc" onclick="this.classList.toggle('open')">${esc(m.description)}</div>`:''}
   <div class="acts">${next?`<button class="p" onclick="location.href='/reader?s=${slug}&c=${next.dir}'">${Object.keys(rd).length?'▶ Continuer':'▶ Lire'} — ${esc(next.title)}</button>`:''}
-  <button onclick="fixMeta('${slug}')">Corriger la couverture</button><button class="g" onclick="del('${slug}')">Supprimer</button></div></div></div></div>
+  <button onclick="fixMeta('${slug}')">Corriger la couverture</button><button onclick="openLink('${slug}')">🔗 Lien du manga</button><button class="g" onclick="del('${slug}')">Supprimer</button></div></div></div></div>
   <div class="sec"><h2>Noms à ne pas traduire</h2></div><div class="gl" id="gl">${glHtml(m.characters||[],d.glossary||[])}</div>
-  <div class="sec"><h2>${ch.length} chapitres</h2><button onclick="openAdd('${esc(d.source)}')">+ Ajouter des chapitres</button></div>
+  <div class="sec"><h2>${ch.length} chapitres</h2><span style="display:flex;gap:8px">${ch.some(c=>!c.downloaded&&!RUN(c.status))?`<button class="p" id="rall">↻ Télécharger les manquants (${ch.filter(c=>!c.downloaded&&!RUN(c.status)).length})</button>`:''}<button onclick="openAdd(CUR.source)">+ Ajouter des chapitres</button></span></div>
   <div class="chs">${ch.map(c=>`<div class="ch ${rd[c.dir]?'read':''}" data-dir="${c.dir}"><span class="n">${esc(c.title)}</span><span class="st">${stHtml(c)}</span><span class="rd">${rdHtml(c,slug)}</span></div>`).join('')}</div>`;
   if(active)timer=setTimeout(()=>refresh(slug),3000)}
 let GL=[],CHARS=[];
@@ -129,12 +135,13 @@ function stHtml(c){const st=c.status,p=st&&st.total?Math.round(100*st.done/st.to
   (RUN(st)?`<span class="tag run">${PAUSED?'en pause':(STAGE[st.stage]||st.stage)}${st.total?` ${st.done}/${st.total}`:''}</span> <span class="bar"><i style="width:${p}%"></i></span>`:st&&st.stage==='cancelled'?'<span class="tag">annulé</span>':c.translated?'<span class="tag ok">VF</span>':c.downloaded?'<span class="tag">VO</span>':'<span class="tag">non téléchargé</span>')}
 function rdHtml(c,slug){const st=c.status;
   if(RUN(st))return '<button class="g" data-act="cancel" title="Annuler ce chapitre">✕ Annuler</button>';
+  const LK='<button class="g" data-act="link" title="Changer le lien de ce chapitre">🔗</button>';
   return (c.downloaded?`<a href="/reader?s=${slug}&c=${c.dir}"><button>Lire</button></a>`:'')+
-   (!c.downloaded||(st&&['cancelled','error'].includes(st.stage))?'<button data-act="resume">↻ Reprendre</button>':!c.translated?'<button data-act="resume" title="Traduire en français">Traduire</button>':'<button class="g" data-act="retranslate" title="Refaire la traduction (par exemple après avoir ajouté des noms)">↻ Retraduire</button>')}
+   (!c.downloaded||(st&&['cancelled','error'].includes(st.stage))?'<button data-act="resume">↻ Reprendre</button>':!c.translated?'<button data-act="resume" title="Traduire en français">Traduire</button>':'<button class="g" data-act="retranslate" title="Refaire la traduction (par exemple après avoir ajouté des noms)">↻ Retraduire</button>')+LK}
 /* mise à jour discrète : ne modifie que les pastilles qui changent, sans redessiner la page */
 async function refresh(slug){
   if(location.hash!=='#/s/'+slug)return;
-  try{const d=await api('/api/series/'+slug);
+  try{const d=await api('/api/series/'+slug);CUR=d;
     for(const c of d.chapters){const row=document.querySelector(`.ch[data-dir="${c.dir}"]`);if(!row)continue;
       const h=stHtml(c),st=row.querySelector('.st');if(st.innerHTML!==h)st.innerHTML=h;
       const rd=row.querySelector('.rd'),hr=rdHtml(c,slug);if(rd.innerHTML!==hr)rd.innerHTML=hr}
@@ -142,6 +149,7 @@ async function refresh(slug){
   catch{timer=setTimeout(()=>refresh(slug),6000)}}
 app.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;
   const slug=(location.hash.match(/^#\/s\/([\w-]+)/)||[])[1],dir=b.closest('.ch').dataset.dir;
+  if(b.dataset.act==='link'){openLink(slug,dir);return}
   if(b.dataset.act==='retranslate'&&!confirm('Refaire la traduction de ce chapitre ? La version française actuelle sera remplacée.'))return;b.disabled=true;
   try{await post(`/api/chapter/${slug}/${dir}/${b.dataset.act}`,{})}catch(x){toast(x.message)}
   clearTimeout(timer);await refresh(slug);pollState()});
@@ -155,6 +163,27 @@ tasksEl.addEventListener('click',async e=>{const b=e.target.closest('[data-g]');
   if(b.dataset.g==='cancel_all'&&!confirm('Annuler tous les téléchargements et traductions en cours ?'))return;
   await post('/api/control',{action:b.dataset.g});await pollState();const sl=(location.hash.match(/^#\/s\/([\w-]+)/)||[])[1];if(sl){clearTimeout(timer);refresh(sl)}});
 setInterval(pollState,3000);pollState();
+app.addEventListener('click',async e=>{if(e.target.id!=='rall')return;const slug=(location.hash.match(/^#\/s\/([\w-]+)/)||[])[1];
+  e.target.disabled=true;try{const r=await post(`/api/series/${slug}/resume_all`,{});toast(r.queued+' chapitre(s) relancé(s)')}catch(x){toast(x.message)}
+  series(slug)});
+let CUR=null,LK_={};
+function openLink(slug,dir){const ch=dir&&CUR.chapters.find(c=>c.dir===dir);LK_={slug,dir};
+  const cur=dir?ch.url:CUR.source,orig=dir?(ch.orig_url||ch.url):(CUR.orig_source||CUR.source);LK_.orig=orig;
+  $('#ltitle').textContent=dir?`Lien du chapitre — ${ch.title}`:'Lien du manga (utilisé pour « Ajouter des chapitres »)';
+  $('#lurl').value=cur;$('#lmsg').textContent='';$('#lrw').style.display=dir?'':'none';$('#lrestart').checked=dir?!ch.downloaded:false;
+  $('#lorig').textContent=orig===cur?`Lien d'origine : identique au lien actuel`:`Lien d'origine : ${orig}`;
+  $('#lreset').disabled=orig===cur;ldlg.showModal()}
+const ldlg=$('#ldlg'),lmsg=(t,err)=>{$('#lmsg').innerHTML=`<span class="${err?'err':''}">${esc(t)}</span>`};
+$('#lreset').onclick=()=>{$('#lurl').value=LK_.orig;lmsg("Ancien lien remis dans le champ — cliquez sur « Enregistrer » pour l'appliquer.")};
+$('#ltest').onclick=async()=>{const b=$('#ltest');b.disabled=true;lmsg('Test en cours…');
+  try{if(LK_.dir){const r=await post('/api/test_link',{url:$('#lurl').value});lmsg(`✔ ${r.pages} pages trouvées`)}
+    else{const r=await post('/api/inspect',{url:$('#lurl').value.trim(),js:false});lmsg(`✔ ${r.chapters.length} chapitre(s) trouvé(s) — ${r.title}`)}}
+  catch(e){lmsg(e.message,true)}b.disabled=false};
+$('#lsave').onclick=async()=>{const b=$('#lsave');b.disabled=true;
+  try{if(LK_.dir)await post(`/api/chapter/${LK_.slug}/${LK_.dir}/link`,{url:$('#lurl').value,restart:$('#lrestart').checked});
+    else await post(`/api/series/${LK_.slug}/source`,{url:$('#lurl').value});
+    ldlg.close();toast('Lien enregistré');clearTimeout(timer);series(LK_.slug)}
+  catch(e){lmsg(e.message,true)}b.disabled=false};
 async function fixMeta(s){const q=prompt('Nom du manga à chercher (ex. titre en romaji ou en anglais) :');if(!q)return;
   try{await post(`/api/series/${s}/meta`,{query:q});series(s)}catch(e){toast('Aucun résultat pour « '+q+' »')}}
 async function del(s){if(confirm('Supprimer ce manga et tous ses chapitres téléchargés ?')){await api('/api/series/'+s,{method:'DELETE'});location.hash='#/'}}

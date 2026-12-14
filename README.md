@@ -23,6 +23,14 @@ puis **Importer**. Les chapitres sont lisibles en VO dès le téléchargement ; 
 
 La première traduction télécharge les modèles OCR et de traduction (une seule fois, connexion requise).
 
+## Changer un lien sans redémarrer
+
+Sur la page d'un manga, le bouton **🔗** d'un chapitre permet de changer son lien (test du lien, puis
+enregistrement ; **« Rétablir l'ancien lien »** remet le lien d'origine). **🔗 Lien du manga** change le lien
+utilisé par « Ajouter des chapitres ». Les scripts de lancement rechargent aussi le serveur tout seuls
+quand un fichier de `app/` change (les tâches en cours sont alors interrompues : « Télécharger les manquants »
+les relance).
+
 ## Où sont les chapitres ?
 
 Tout est dans le dossier **`library/`**, créé à côté de `app/` :

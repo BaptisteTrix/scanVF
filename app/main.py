@@ -114,6 +114,25 @@ def fetch_meta(query: str, sdir: Path) -> dict:
     return out
 
 
+def chapter_meta(serie: str, cdir_name: str, create: bool = True) -> dict | None:
+    """Lit chapter.json ; s'il manque, le reconstruit depuis la fiche du manga (lien) et les images déjà présentes."""
+    cdir = LIB / serie / cdir_name
+    cm = jload(cdir / "chapter.json")
+    if cm:
+        return cm
+    sm = jload(LIB / serie / "series.json") or {}
+    entry = next((c for c in sm.get("chapters", []) if c.get("dir") == cdir_name), None)
+    if not entry:
+        return None
+    files = sorted(f.name for f in (cdir / "orig").glob("*") if f.is_file() and f.suffix != ".part") if (cdir / "orig").is_dir() else []
+    cm = {"title": entry.get("title"), "url": entry["url"], "want_translate": True, "src": "en", "tgt": "fr",
+          "pages": files, "downloaded": False}   # « downloaded » repasse à vrai après une reprise (les pages existantes sont réutilisées)
+    if create:
+        cdir.mkdir(parents=True, exist_ok=True)
+        jsave(cdir / "chapter.json", cm)
+    return cm
+
+
 def set_status(key, **kw):
     with state_lock:
         status.setdefault(key, {}).update(kw)
@@ -177,7 +196,7 @@ def download_worker():
         try:
             checkpoint(key, g)
             set_status(key, stage="listing", done=0, total=0, error=None)
-            meta = jload(cdir / "chapter.json", {})
+            meta = chapter_meta(serie, cdir_name) or {}
             pages = scraper.chapter_pages(url)
             if not pages:
                 raise RuntimeError("Aucune image trouvée (site protégé ou chargé en JavaScript ?)")
@@ -225,7 +244,7 @@ def translate_worker():
         try:
             checkpoint(key, g)
             from . import translate  # import tardif (modèles lourds)
-            meta = jload(cdir / "chapter.json", {})
+            meta = chapter_meta(serie, cdir_name) or {}
             (cdir / "fr").mkdir(exist_ok=True)
             pages = meta["pages"]
             set_status(key, stage="translating", done=0, total=len(pages), error=None)
@@ -308,22 +327,26 @@ def api_import(body: ImportIn):
     smeta = jload(sdir / "series.json", {"title": body.title, "source": body.url, "chapters": []})
     if not smeta.get("meta"):
         smeta["meta"] = fetch_meta(body.title, sdir)
-    known = {c["url"]: c for c in smeta["chapters"]}
+    known = {}
+    for c0 in smeta["chapters"]:   # retrouvé par son lien actuel OU par son lien d'origine (si l'utilisateur l'a changé)
+        known[c0["url"]] = c0
+        known.setdefault(c0.get("orig_url") or c0["url"], c0)
     for c in body.chapters:
         dname = f"{int(c.get('index') or len(known) + 1):04d}"
         entry = known.get(c["url"]) or {"url": c["url"], "dir": dname}
+        entry.setdefault("orig_url", entry["url"])
         entry.update(title=c.get("title") or f"Chapitre {dname}", number=c.get("number"), index=c.get("index"))
         known[c["url"]] = entry
         cdir = sdir / entry["dir"]
         cdir.mkdir(exist_ok=True)
         cm = jload(cdir / "chapter.json", {})
-        cm.update(title=entry["title"], url=c["url"], want_translate=body.translate, src=body.src, tgt=body.tgt)
+        cm.update(title=entry["title"], url=entry["url"], want_translate=body.translate, src=body.src, tgt=body.tgt)
         jsave(cdir / "chapter.json", cm)
         if not cm.get("downloaded"):
-            enqueue_dl(s, entry["dir"], c["url"], c["url"])
+            enqueue_dl(s, entry["dir"], entry["url"], entry["url"])
         elif body.translate and not cm.get("translated"):
             enqueue_tr(s, entry["dir"], body.src, body.tgt, len(cm["pages"]))
-    smeta["chapters"] = sorted(known.values(), key=lambda c: c.get("index") or 0)
+    smeta["chapters"] = sorted({c["dir"]: c for c in known.values()}.values(), key=lambda c: c.get("index") or 0)
     jsave(sdir / "series.json", smeta)
     return {"slug": s, "count": len(body.chapters)}
 
@@ -348,7 +371,7 @@ def api_series(s: str):
     if not m:
         raise HTTPException(404)
     for c in m["chapters"]:
-        cm = jload(LIB / s / c["dir"] / "chapter.json", {})
+        cm = chapter_meta(s, c["dir"]) or {}
         c.update(downloaded=bool(cm.get("downloaded")), translated=bool(cm.get("translated")),
                  pages=len(cm.get("pages", [])), status=status.get(f"{s}/{c['dir']}"))
     meta = m.get("meta") or {}
@@ -414,9 +437,9 @@ def api_chapter_retranslate(s: str, c: str):
 
 @app.get("/api/chapter/{s}/{c}")
 def api_chapter(s: str, c: str):
-    cm = jload(LIB / s / c / "chapter.json")
+    cm = chapter_meta(s, c)
     if not cm:
-        raise HTTPException(404)
+        raise HTTPException(404, "Chapitre inconnu")
     base = f"/library/{s}/{c}"
     return {
         "title": cm.get("title"),
@@ -425,6 +448,101 @@ def api_chapter(s: str, c: str):
                 else f"{base}/orig/{p}" for p in cm.get("pages", [])] if cm.get("fr_pages") else []),
         "translated": bool(cm.get("translated")),
     }
+
+
+def _check_url(url: str) -> str:
+    url = (url or "").strip()
+    if not re.match(r"^https?://[^\s]+$", url):
+        raise HTTPException(400, "Le lien doit commencer par http:// ou https://")
+    return url
+
+
+class TestIn(BaseModel):
+    url: str
+
+
+@app.post("/api/test_link")
+def api_test_link(body: TestIn):
+    """Vérifie qu'un lien de chapitre donne bien des pages (sans rien enregistrer)."""
+    url = _check_url(body.url)
+    try:
+        pages = scraper.chapter_pages(url)
+    except Exception as e:
+        raise HTTPException(400, f"Lien illisible : {e}")
+    if not pages:
+        raise HTTPException(400, "Aucune image trouvée sur cette page")
+    return {"pages": len(pages), "first": pages[0]}
+
+
+class LinkIn(BaseModel):
+    url: str
+    restart: bool = False
+
+
+@app.post("/api/chapter/{s}/{c}/link")
+def api_chapter_link(s: str, c: str, body: LinkIn):
+    """Change le lien source d'un chapitre. L'ancien lien d'origine est conservé pour pouvoir le rétablir."""
+    import shutil
+    url = _check_url(body.url)
+    sm = jload(LIB / s / "series.json")
+    entry = next((e for e in (sm or {}).get("chapters", []) if e.get("dir") == c), None)
+    if not entry:
+        raise HTTPException(404, "Chapitre inconnu")
+    entry.setdefault("orig_url", entry["url"])
+    entry["url"] = url
+    jsave(LIB / s / "series.json", sm)
+    cm = chapter_meta(s, c) or {}
+    cm["url"] = url
+    cdir, key = LIB / s / c, f"{s}/{c}"
+    if body.restart or not cm.get("downloaded"):
+        cancel(key)
+        shutil.rmtree(cdir / "orig", ignore_errors=True)
+        shutil.rmtree(cdir / "fr", ignore_errors=True)
+        cm.update(pages=[], fr_pages=[], downloaded=False, translated=False)
+        jsave(cdir / "chapter.json", cm)
+        enqueue_dl(s, c, url, url)
+    else:
+        jsave(cdir / "chapter.json", cm)
+    return {"ok": True, "url": url, "orig_url": entry["orig_url"]}
+
+
+class SourceIn(BaseModel):
+    url: str
+
+
+@app.post("/api/series/{s}/source")
+def api_series_source(s: str, body: SourceIn):
+    """Change le lien du manga (utilisé par « Ajouter des chapitres »). L'ancien est conservé."""
+    url = _check_url(body.url)
+    sm = jload(LIB / s / "series.json")
+    if not sm:
+        raise HTTPException(404)
+    sm.setdefault("orig_source", sm.get("source"))
+    sm["source"] = url
+    jsave(LIB / s / "series.json", sm)
+    return {"ok": True, "source": url, "orig_source": sm["orig_source"]}
+
+
+@app.post("/api/series/{s}/resume_all")
+def api_resume_all(s: str):
+    """Relance tous les chapitres de la série qui ne sont pas (entièrement) téléchargés ou traduits."""
+    sm = jload(LIB / s / "series.json")
+    if not sm:
+        raise HTTPException(404)
+    n = 0
+    for c in sm["chapters"]:
+        key = f"{s}/{c['dir']}"
+        if (status.get(key) or {}).get("stage") in ACTIVE:
+            continue
+        cm = chapter_meta(s, c["dir"])
+        if not cm:
+            continue
+        cm.setdefault("src", "en"); cm.setdefault("tgt", "fr")
+        if not cm.get("downloaded"):
+            enqueue_dl(s, c["dir"], cm["url"], cm["url"]); n += 1
+        elif cm.get("want_translate") and not cm.get("translated"):
+            enqueue_tr(s, c["dir"], cm["src"], cm["tgt"], len(cm.get("pages", []))); n += 1
+    return {"queued": n}
 
 
 @app.get("/api/state")
@@ -462,9 +580,9 @@ def api_chapter_cancel(s: str, c: str):
 def api_chapter_resume(s: str, c: str):
     """Relance un chapitre annulé / en erreur / interrompu, ou lance la traduction d'un chapitre en VO."""
     cdir = LIB / s / c
-    cm = jload(cdir / "chapter.json")
+    cm = chapter_meta(s, c)
     if not cm:
-        raise HTTPException(404)
+        raise HTTPException(404, "Chapitre inconnu de cette série")
     cm.setdefault("src", "en"); cm.setdefault("tgt", "fr")
     key = f"{s}/{c}"
     if (status.get(key) or {}).get("stage") in ACTIVE:
