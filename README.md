@@ -45,6 +45,18 @@ library/
            fr/    001.png,  002.png ...    <- pages traduites
 ```
 
+## Méthode d'analyse : OCR classique ou IA
+
+Bouton **⚙ Analyse** en haut de la page. Deux modes :
+- **OCR classique** (par défaut) : EasyOCR + Argos Translate, gratuit et hors-ligne.
+- **IA (Claude)** : l'OCR repère toujours les bulles, puis Claude regarde la page, corrige le texte mal lu
+  (lettrage stylisé…) et traduit avec le contexte, en respectant les noms protégés et le glossaire.
+
+Il faut une **clé API Anthropic** (console.anthropic.com, crédit prépayé) : l'abonnement Pro n'en fournit pas.
+Si l'IA devient indisponible (clé refusée, crédit épuisé, réseau coupé), le site retombe tout seul sur l'OCR classique
+et l'indique dans la fenêtre. La clé est stockée dans `scanfr.db` (ou variable d'environnement `ANTHROPIC_API_KEY`).
+Le modèle est modifiable (par défaut `claude-haiku-5-5`, le moins cher). Le réglage s'applique aux prochaines pages traduites.
+
 ## Comptes
 
 Le site demande une connexion. Le **premier compte créé** récupère la progression de lecture existante.

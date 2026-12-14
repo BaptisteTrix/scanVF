@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 import requests
 
-from . import db, scraper
+from . import ai, db, scraper
 
 ROOT = Path(__file__).resolve().parent
 LIB = Path(os.environ.get("SCANFR_LIBRARY", ROOT.parent / "library")).resolve()
@@ -732,6 +732,33 @@ def auth_password(body: PwIn, request: Request):
     resp = JSONResponse({"ok": True})
     _set_cookie(resp, db.session_new(me(request)["id"]))
     return resp
+
+
+# ---------------- réglages de l'analyse (OCR classique / IA) ----------------
+@app.get("/api/settings/ai")
+def api_ai_get():
+    return ai.settings()
+
+
+class AiIn(BaseModel):
+    enabled: bool | None = None
+    key: str | None = None
+    model: str | None = None
+
+
+@app.post("/api/settings/ai")
+def api_ai_set(body: AiIn):
+    if body.model is not None and body.model.strip() and not re.fullmatch(r"[\w.\-]{3,60}", body.model.strip()):
+        raise HTTPException(400, "Nom de modèle invalide")
+    if body.key and not re.fullmatch(r"[\w\-]{20,300}", body.key.strip()):
+        raise HTTPException(400, "Clé API invalide")
+    ai.configure(body.enabled, body.key, body.model)
+    return ai.settings()
+
+
+@app.post("/api/settings/ai/test")
+def api_ai_test():
+    return ai.test() | {"settings": ai.settings()}
 
 
 class ImagesOnly(StaticFiles):

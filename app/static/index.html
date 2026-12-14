@@ -64,7 +64,7 @@ header.top{flex-wrap:wrap;gap:8px}header.top .sp{display:none}.logo{flex:1}#q{or
 .sec{flex-wrap:wrap;gap:8px}.acts button{flex:1 1 auto}.pill{font-size:12px}
 .gl .row input{min-width:0;flex:1 1 100%}button,input,select{min-height:40px}.hero .in{flex-direction:column;align-items:flex-start}.hero .cv{width:120px}.opts{grid-template-columns:1fr}}
 </style></head><body>
-<header class="top"><a class="logo" href="#/">Scan<b>FR</b></a><div class="sp"></div><span id="tasks"></span><span id="usr"></span>
+<header class="top"><a class="logo" href="#/">Scan<b>FR</b></a><div class="sp"></div><span id="tasks"></span><button id="aib" title="Méthode d'analyse du texte">⚙ Analyse</button><span id="usr"></span>
 <input id="q" type="search" placeholder="Rechercher dans ma bibliothèque…"><button class="p" id="add">+ Ajouter</button></header>
 <main id="app"></main>
 <div id="auth" style="display:none;position:fixed;inset:0;z-index:100;background:#0f1115;align-items:center;justify-content:center">
@@ -81,6 +81,19 @@ header.top{flex-wrap:wrap;gap:8px}header.top .sp{display:none}.logo{flex:1}#q{or
 <div class="opts"><label>Langue des scans<select id="src"><option value="en">Anglais</option><option value="ko">Coréen</option><option value="ja">Japonais</option><option value="zh">Chinois</option><option value="es">Espagnol</option></select></label>
 <div><label class="c"><input type="checkbox" id="tr" checked> Traduire en français</label><label class="c"><input type="checkbox" id="js"> Site en JavaScript (Playwright)</label></div></div>
 <div id="found"></div></div></dialog>
+
+<dialog id="adlg"><div class="dh"><b>Méthode d'analyse du texte</b><button class="g" onclick="adlg.close()">✕</button></div>
+<div class="db">
+<label class="c" style="font-size:16px"><input type="checkbox" id="aien"> Décryptage par l'IA (Claude)</label>
+<div style="color:var(--mut);font-size:13px">Désactivé : OCR classique (gratuit, hors-ligne). Activé : l'OCR repère les bulles, puis Claude relit la page,
+corrige le texte mal lu (lettrage stylisé…) et traduit avec le contexte. Si l'IA devient indisponible (crédit épuisé, clé refusée, pas de réseau),
+le site retombe automatiquement sur l'OCR classique.</div>
+<label>Clé API Anthropic<input id="aikey" type="password" placeholder="sk-ant-…" autocomplete="off"></label>
+<div style="color:var(--mut);font-size:13px">L'abonnement Pro ne donne pas de clé API : elle se crée sur console.anthropic.com (crédit prépayé, facturé à l'usage).
+La clé reste dans la base locale de ce site.</div>
+<label>Modèle<input id="aimod" type="text" placeholder="claude-haiku-5-5"></label>
+<div class="row"><button id="aitest">Tester la clé</button><button class="p" id="aisave" style="margin-left:auto">Enregistrer</button></div>
+<div id="aistat" style="font-size:14px"></div></div></dialog>
 
 <dialog id="ldlg"><div class="dh"><b id="ltitle"></b><button class="g" onclick="ldlg.close()">✕</button></div>
 <div class="db"><label>Lien<input id="lurl" type="text" placeholder="https://…"></label>
@@ -224,6 +237,21 @@ function list(){
     $('#imp').disabled=true;$('#imp').textContent='Import…';
     const r=await post('/api/import',{url:cur.url,title:cur.title,chapters:ch,translate:$('#tr').checked,src:$('#src').value,tgt:'fr'});
     dlg.close();toast(ch.length+' chapitre(s) ajouté(s)');location.hash='#/s/'+r.slug;route()}}
+/* ---------- méthode d'analyse ---------- */
+const adlg=$('#adlg');
+function aiStat(s){const t=!s.enabled?'Méthode actuelle : OCR classique.':!s.has_key?'<span class="err">IA activée mais aucune clé : OCR classique utilisé.</span>':
+  s.disabled_reason?`<span class="err">IA indisponible → OCR classique utilisé.<br>${esc(s.disabled_reason)}</span>`:'Méthode actuelle : <b>IA (Claude)</b> + OCR classique en secours.';
+  $('#aistat').innerHTML=t+(s.last_error&&!s.disabled_reason?`<br><span class="err">Dernier incident : ${esc(s.last_error)}</span>`:'')+(s.ok_pages||s.fallback_pages?`<br><span style="color:var(--mut)">Pages analysées par l'IA : ${s.ok_pages} · reprises par l'OCR : ${s.fallback_pages}</span>`:'');
+  $('#aib').textContent=s.active?'⚙ Analyse : IA':'⚙ Analyse : OCR'}
+async function aiLoad(){try{const s=await api('/api/settings/ai');aiStat(s);return s}catch{}}
+$('#aib').onclick=async()=>{const s=await aiLoad();if(!s)return;$('#aien').checked=s.enabled;$('#aimod').value=s.model;$('#aikey').value='';
+  $('#aikey').placeholder=s.has_key?`Clé enregistrée (${s.key_hint}) — laisser vide pour la garder`:'sk-ant-…';adlg.showModal()};
+const aiBody=()=>({enabled:$('#aien').checked,model:$('#aimod').value,...($('#aikey').value.trim()?{key:$('#aikey').value.trim()}:{})});
+$('#aisave').onclick=async()=>{try{const s=await post('/api/settings/ai',aiBody());aiStat(s);$('#aikey').value='';toast('Méthode enregistrée')}catch(e){$('#aistat').innerHTML=`<span class="err">${esc(e.message)}</span>`}};
+$('#aitest').onclick=async()=>{const b=$('#aitest');b.disabled=true;$('#aistat').textContent='Test en cours…';
+  try{await post('/api/settings/ai',aiBody());const r=await post('/api/settings/ai/test',{});aiStat(r.settings);
+    if(r.ok)$('#aistat').innerHTML='<span style="color:var(--ok)">✔ Clé valide.</span><br>'+$('#aistat').innerHTML;else $('#aistat').innerHTML=`<span class="err">✕ ${esc(r.error)}</span>`}
+  catch(e){$('#aistat').innerHTML=`<span class="err">${esc(e.message)}</span>`}b.disabled=false};
 /* ---------- comptes ---------- */
 let ME=null,REG=false,SIGNUP=true;
 function showLogin(first){const a=$('#auth');a.style.display='flex';REG=!!first||REG;drawAuth()}
@@ -233,12 +261,12 @@ function drawAuth(){$('#at').textContent=REG?'Créer un compte':'Connexion';$('#
 $('#as').onclick=e=>{e.preventDefault();REG=!REG;drawAuth()};
 $('#af').onsubmit=async e=>{e.preventDefault();$('#ae').textContent='';
   try{const r=await post('/api/auth/'+(REG?'register':'login'),{name:$('#an').value,password:$('#ap').value});
-    $('#ap').value='';$('#auth').style.display='none';setUser(r.user);route()}catch(x){$('#ae').textContent=x.message}};
+    $('#ap').value='';$('#auth').style.display='none';setUser(r.user);aiLoad();route()}catch(x){$('#ae').textContent=x.message}};
 function setUser(u){ME=u;$('#usr').innerHTML=u?`<span style="color:var(--mut)">👤 ${esc(u.name)}</span> <button id="pw">Mot de passe</button> <button id="lo">Déconnexion</button>`:'';
   if(u){$('#lo').onclick=async()=>{await post('/api/auth/logout',{});location.hash='#/';location.reload()};
     $('#pw').onclick=async()=>{const o=prompt('Ancien mot de passe :');if(o===null)return;const n=prompt('Nouveau mot de passe (6 car. min.) :');if(!n)return;
       try{await post('/api/auth/password',{old:o,new:n});toast('Mot de passe modifié')}catch(x){toast(x.message)}}}}
 async function boot(){const r=await api('/api/auth/me');SIGNUP=r.signup;
-  if(r.user){setUser(r.user);route()}else showLogin(r.users===0)}
+  if(r.user){setUser(r.user);aiLoad();route()}else showLogin(r.users===0)}
 boot();
 </script></body></html>

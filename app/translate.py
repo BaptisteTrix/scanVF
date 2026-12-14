@@ -423,12 +423,22 @@ def translate_page(src_path: str, dst_path: str, src: str = "en", tgt: str = "fr
     bgr = cv2.cvtColor(np.array(pil), cv2.COLOR_RGB2BGR)
     lines = ocr_lines(bgr, src)
     bubbles = [b for b in group_bubbles(lines) if len(re.sub(r"[\W\d_]", "", b.text)) >= 2]
-    tl = _translator(src, tgt)
+    from . import ai
+    ai_res = ai.refine(pil, bubbles, names, tgt) or {}   # {} / None -> OCR + traduction classiques
+    tl = None
     work = bgr.copy()
     results = []
-    for b in bubbles:
-        prepared, mapping = _prep_source(b.text, names)
-        fr = _restore(tl(prepared), mapping, prepared).strip()
+    for i, b in enumerate(bubbles):
+        r = ai_res.get(i)
+        if r and r.get("skip"):
+            continue
+        if r and r.get("fr"):
+            fr = r["fr"]
+        else:
+            if tl is None:
+                tl = _translator(src, tgt)
+            prepared, mapping = _prep_source(b.text, names)
+            fr = _restore(tl(prepared), mapping, prepared).strip()
         if not fr:
             continue
         work = erase(work, b)
