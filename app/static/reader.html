@@ -1,9 +1,10 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#000">
 <title>Lecteur</title>
 <style>
 body{margin:0;background:#000;color:#ddd;font:14px system-ui,sans-serif}
-#bar{position:sticky;top:0;z-index:5;display:flex;gap:8px;align-items:center;justify-content:center;padding:8px;background:#111d;backdrop-filter:blur(6px)}
+#bar{flex-wrap:wrap;position:sticky;top:0;z-index:5;display:flex;gap:8px;align-items:center;justify-content:center;padding:8px;background:#111d;backdrop-filter:blur(6px)}
+#ttl{max-width:40vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}@media(max-width:640px){#wd{display:none}#bar{gap:6px;padding:6px}button,a.b{padding:8px 10px}}
 button,a.b{background:#222;color:#eee;border:1px solid #333;border-radius:6px;padding:6px 12px;cursor:pointer;text-decoration:none}
 #pages{max-width:var(--w,800px);margin:0 auto}#pages img{display:block;width:100%;height:auto}
 </style></head><body>

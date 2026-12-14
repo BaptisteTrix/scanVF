@@ -11,7 +11,7 @@ import unicodedata
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 import requests
@@ -648,7 +648,7 @@ _fails: dict[str, list[float]] = {}
 async def auth_mw(request: Request, call_next):
     p = request.url.path
     request.state.user = db.session_user(request.cookies.get(COOKIE))
-    public = p in ("/", "/reader") or p.startswith("/api/auth/") or p in ("/favicon.ico",)
+    public = p in ("/", "/reader", "/manifest.webmanifest", "/icon.svg") or p.startswith("/api/auth/") or p in ("/favicon.ico",)
     if not public and not request.state.user:
         return JSONResponse({"detail": "Connexion requise"}, status_code=401)
     return await call_next(request)
@@ -743,6 +743,21 @@ class ImagesOnly(StaticFiles):
 
 
 app.mount("/library", ImagesOnly(directory=LIB), name="library")
+
+
+@app.get("/manifest.webmanifest")
+def manifest():
+    return JSONResponse({"name": "Scan FR", "short_name": "Scan FR", "start_url": "/", "display": "standalone",
+                         "background_color": "#0f1115", "theme_color": "#0f1115",
+                         "icons": [{"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}]},
+                        media_type="application/manifest+json")
+
+
+@app.get("/icon.svg")
+def icon():
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#0f1115"/>'
+           '<text x="50" y="64" font-size="40" font-weight="800" text-anchor="middle" font-family="sans-serif" fill="#eceef4">S<tspan fill="#ff6b4a">F</tspan></text></svg>')
+    return Response(svg, media_type="image/svg+xml")
 
 
 @app.get("/")

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0f1115"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg">
 <title>Scan FR</title>
 <style>
 :root{color-scheme:dark;--bg:#0f1115;--bg2:#161922;--card:#1a1e29;--line:#262b38;--fg:#eceef4;--mut:#8c93a6;--acc:#ff6b4a;--ok:#3ecf8e;--r:12px}
@@ -45,7 +45,8 @@ main{padding:24px clamp(14px,4vw,40px) 80px;max-width:1280px;margin:0 auto}
 .tag.ok{background:#173d2c;color:var(--ok)}.tag.run{background:#3b2a20;color:#ffb199}.bar{width:80px;height:5px;background:#2a3042;border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
 .err{color:#ff8585}
 /* modale */
-dialog{border:1px solid var(--line);border-radius:16px;background:var(--bg2);color:var(--fg);width:min(640px,94vw);padding:0}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--bg2);color:var(--fg);width:min(640px,94vw);padding:0;max-height:88vh;margin:auto;overflow:hidden}
+dialog[open]{display:flex;flex-direction:column}dialog .db{overflow:auto;min-height:0}.dh{flex:none}
 dialog::backdrop{background:#000a}.dh{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)}
 .db{padding:18px 20px;display:grid;gap:12px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}label.c{display:flex;gap:8px;align-items:center;color:#cfd3df}
@@ -56,7 +57,12 @@ dialog::backdrop{background:#000a}.dh{display:flex;justify-content:space-between
 .gl{background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}.gl .auto{color:var(--mut);font-size:13px;margin:8px 0}
 .chip.x{background:#2a3042;cursor:pointer}.chip.x:hover{background:#3a2a2a}.gl .row{margin-top:8px}.gl .row input{flex:1;min-width:200px}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--card);border:1px solid var(--line);padding:10px 18px;border-radius:99px;z-index:50}
-@media(max-width:640px){.hero .in{flex-direction:column;align-items:flex-start}.hero .cv{width:120px}.opts{grid-template-columns:1fr}}
+@media(max-width:640px){
+header.top{flex-wrap:wrap;gap:8px}header.top .sp{display:none}.logo{flex:1}#q{order:5;max-width:none;flex:1 1 100%}#usr{display:flex;gap:6px;align-items:center}#usr button{padding:6px 9px;font-size:13px}#add{padding:8px 11px}
+.grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
+.ch{flex-wrap:wrap;gap:6px 10px;padding:10px 12px}.ch .n{flex:1 1 100%;white-space:normal}.ch .rd{flex-wrap:wrap}
+.sec{flex-wrap:wrap;gap:8px}.acts button{flex:1 1 auto}.pill{font-size:12px}
+.gl .row input{min-width:0;flex:1 1 100%}button,input,select{min-height:40px}.hero .in{flex-direction:column;align-items:flex-start}.hero .cv{width:120px}.opts{grid-template-columns:1fr}}
 </style></head><body>
 <header class="top"><a class="logo" href="#/">Scan<b>FR</b></a><div class="sp"></div><span id="tasks"></span><span id="usr"></span>
 <input id="q" type="search" placeholder="Rechercher dans ma bibliothèque…"><button class="p" id="add">+ Ajouter</button></header>

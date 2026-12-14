@@ -53,6 +53,13 @@ position dans le chapitre) est propre à chaque compte, et se retrouve sur tous 
 Les mots de passe sont stockés hachés (scrypt) dans `scanfr.db`. Pour fermer les inscriptions une fois
 les comptes créés : lancer avec la variable `SCANFR_SIGNUP=0`. Après 5 mauvais essais, la connexion est bloquée 1 minute.
 
+## Sur téléphone
+
+Le site s'adapte aux petits écrans. Lancez le serveur avec `--host 0.0.0.0` (dans PyCharm : Script parameters)
+ou `HOST=0.0.0.0`, puis ouvrez `http://IP-DU-PC:8000` sur le téléphone (même Wi-Fi ; IP via `ipconfig`).
+Windows demandera d'autoriser Python dans le pare-feu (réseau privé). Dans le navigateur du téléphone :
+menu → « Ajouter à l'écran d'accueil » pour l'ouvrir comme une application.
+
 ## Passer sur un Raspberry Pi
 
 Copiez le dossier `library/` tel quel sur le Pi (dans le dossier du projet, ou ailleurs avec
